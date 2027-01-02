@@ -23,9 +23,19 @@ export default function Kas() {
     muat();
   }
 
+  const rupiah = (n) => 'Rp ' + n.toLocaleString('id-ID');
+
+  // daftar urut dari terbaru, jadi saldo dihitung mundur
+  let berjalan = kas.saldo;
+  const baris = kas.daftar.map((k) => {
+    const saldo = berjalan;
+    berjalan -= k.jenis === 'masuk' ? k.nominal : -k.nominal;
+    return { ...k, saldo };
+  });
+
   return (
     <>
-      <h1>Kas</h1>
+      <h1>Arus Kas</h1>
       <h2>Saldo: Rp {kas.saldo.toLocaleString('id-ID')}</h2>
       <form onSubmit={simpan}>
         <select name="jenis" value={form.jenis} onChange={ubah}>
@@ -36,13 +46,26 @@ export default function Kas() {
         <input name="keterangan" placeholder="Keterangan" value={form.keterangan} onChange={ubah} required />
         <button>Simpan</button>
       </form>
-      <ul>
-        {kas.daftar.map((k) => (
-          <li key={k.id}>
-            {k.keterangan}: {k.jenis === 'masuk' ? '+' : '-'} Rp {k.nominal.toLocaleString('id-ID')}
-          </li>
-        ))}
-      </ul>
+      <div style={{ overflowX: 'auto' }}>
+        <table>
+          <thead>
+            <tr>
+              <th>Tanggal</th><th>Keterangan</th><th>Masuk</th><th>Keluar</th><th>Saldo</th>
+            </tr>
+          </thead>
+          <tbody>
+            {baris.map((k) => (
+              <tr key={k.id}>
+                <td>{new Date(k.waktu.replace(' ', 'T') + 'Z').toLocaleDateString('id-ID')}</td>
+                <td>{k.keterangan}</td>
+                <td>{k.jenis === 'masuk' ? rupiah(k.nominal) : '-'}</td>
+                <td>{k.jenis === 'keluar' ? rupiah(k.nominal) : '-'}</td>
+                <td>{rupiah(k.saldo)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </>
   );
 }

@@ -85,4 +85,10 @@ export default function faktur(app, db) {
 
     res.json({ pesan: 'lunas' });
   });
+
+  app.delete('/api/faktur/:id', (req, res) => {
+    const hasil = db.prepare('DELETE FROM faktur WHERE id = ?').run(req.params.id);
+    if (hasil.changes === 0) return res.status(404).json({ pesan: 'barang tidak ditemukan' });
+    res.json({ pesan: 'barang dihapus' });
+  });
 }

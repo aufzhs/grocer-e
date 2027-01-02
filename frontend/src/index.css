@@ -85,3 +85,19 @@ li {
 
 li button:first-of-type { margin-left: auto; }
 li button:last-of-type { background: var(--danger); }
+
+table {
+  width: 100%;
+  margin-top: 16px;
+  border-collapse: collapse;
+  background: var(--card);
+}
+
+th, td {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  text-align: left;
+  white-space: nowrap;
+}
+
+th { background: #e9eef2; }

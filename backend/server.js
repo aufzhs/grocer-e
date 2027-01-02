@@ -141,6 +141,12 @@ app.post('/api/kas', (req, res) => {
   res.status(201).json({ pesan: 'tercatat' });
 });
 
+app.delete('/api/kas/:id', (req, res) => {
+  const hasil = db.prepare('DELETE FROM kas WHERE id = ?').run(req.params.id);
+  if (hasil.changes === 0) return res.status(404).json({ pesan: 'barang tidak ditemukan' });
+  res.json({ pesan: 'barang dihapus' });
+});
+
 faktur(app, db);
 
 app.listen(3000);
