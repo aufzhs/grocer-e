@@ -11,7 +11,7 @@ export default function faktur(app, db) {
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       faktur_id INTEGER NOT NULL,
       kode TEXT NOT NULL,
-      satuan TEXT NOT NULL CHECK (satuan IN ('besar', 'kecil')),
+      satuan TEXT NOT NULL CHECK (satuan IN ('dus', 'pak', 'utama')),
       nama_barang TEXT NOT NULL,
       jumlah INTEGER NOT NULL CHECK (jumlah > 0),
       harga_beli INTEGER NOT NULL CHECK (harga_beli > 0)
@@ -48,7 +48,7 @@ export default function faktur(app, db) {
       typeof supplier === 'string' && supplier.trim() &&
       /^\d{4}-\d{2}-\d{2}$/.test(jatuh_tempo) &&
       Array.isArray(items) && items.length > 0 &&
-      items.every((i) => typeof i?.kode === 'string' && ['besar', 'kecil'].includes(i.satuan) &&
+      items.every((i) => typeof i?.kode === 'string' && ['dus', 'pak', 'utama'].includes(i.satuan) &&
         bulatPositif(i.jumlah) &&
         bulatPositif(i.harga_beli) && cariBarang.get(i.kode)?.supplier === supplier);
     if (!valid) return res.status(400).json({ pesan: 'data faktur tidak valid' });
@@ -64,7 +64,7 @@ export default function faktur(app, db) {
         db.prepare(`INSERT INTO faktur_item (faktur_id, kode, satuan, nama_barang, jumlah, harga_beli)
                     VALUES (?, ?, ?, ?, ?, ?)`)
           .run(lastInsertRowid, i.kode, i.satuan, cariBarang.get(i.kode).nama, i.jumlah, i.harga_beli);
-        db.prepare(`UPDATE barang SET stok = stok + ? * (CASE WHEN ? = 'besar' THEN isi_per_besar ELSE 1 END)
+        db.prepare(`UPDATE barang SET stok = stok + ? * (CASE ? WHEN 'dus' THEN isi_dus WHEN 'pak' THEN isi_pak ELSE 1 END)
                     WHERE kode = ?`)
           .run(i.jumlah, i.satuan, i.kode);
       }
@@ -84,11 +84,5 @@ export default function faktur(app, db) {
     });
 
     res.json({ pesan: 'lunas' });
-  });
-
-  app.delete('/api/faktur/:id', (req, res) => {
-    const hasil = db.prepare('DELETE FROM faktur WHERE id = ?').run(req.params.id);
-    if (hasil.changes === 0) return res.status(404).json({ pesan: 'barang tidak ditemukan' });
-    res.json({ pesan: 'barang dihapus' });
   });
 }

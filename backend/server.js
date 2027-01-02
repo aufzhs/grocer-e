@@ -12,10 +12,12 @@ db.exec(`
     nama TEXT NOT NULL,
     kategori TEXT NOT NULL,
     supplier TEXT NOT NULL,
-    isi_per_besar INTEGER NOT NULL CHECK (isi_per_besar > 0),
-    harga_besar INTEGER NOT NULL CHECK (harga_besar > 0),
-    harga_kecil INTEGER NOT NULL CHECK (harga_kecil > 0),
-    stok INTEGER NOT NULL CHECK (stok >= 0)
+    isi_dus INTEGER NOT NULL CHECK (isi_dus > 0),
+    harga_dus INTEGER NOT NULL,
+    harga_utama INTEGER NOT NULL,
+    stok INTEGER NOT NULL CHECK (stok >= 0),
+    isi_pak INTEGER NOT NULL DEFAULT 1,
+    harga_pak INTEGER NOT NULL DEFAULT 0
   );
   CREATE TABLE IF NOT EXISTS nomor_kode (awalan TEXT PRIMARY KEY, terakhir INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS kas (
@@ -39,7 +41,6 @@ db.exec(`
 const teks = (t) => typeof t === 'string' && t.trim() !== '';
 const cari = (kode) => db.prepare('SELECT * FROM barang WHERE kode = ?').get(kode);
 
-//supplier
 app.get('/api/supplier', (req, res) => {
   res.json(db.prepare('SELECT * FROM supplier ORDER BY nama').all());
 });
@@ -57,13 +58,6 @@ app.post('/api/supplier', (req, res) => {
   res.status(201).json({ pesan: 'supplier tersimpan' });
 });
 
-app.delete('/api/supplier/:id', (req, res) => {
-  const hasil = db.prepare('DELETE FROM supplier WHERE id = ?').run(req.params.id);
-  if (hasil.changes === 0) return res.status(404).json({ pesan: 'tidak ditemukan' });
-  res.json({ pesan: 'Mitra dihapus' });
-});
-
-//barang
 app.get('/api/barang', (req, res) => {
   res.json(db.prepare('SELECT * FROM barang ORDER BY kategori, nama').all());
 });
@@ -86,19 +80,22 @@ function buatKode(supplier) {
 }
 
 app.post('/api/barang', (req, res) => {
-  const { nama, kategori, supplier, isi_per_besar, harga_besar, harga_kecil } = req.body ?? {};
-  const bulat = (n, min) => Number.isInteger(n) && n >= min;
-  if (!teks(nama) || !teks(kategori) || !teks(supplier) || !bulat(isi_per_besar, 1) ||
-      !bulat(harga_besar, 1) || !bulat(harga_kecil, 1)) {
+  const { nama, kategori, supplier, isi_pak, pak_per_dus,
+    harga_dus, harga_pak, harga_utama } = req.body ?? {};
+  const positif = (n) => Number.isInteger(n) && n > 0;
+  if (!teks(nama) || !teks(kategori) || !teks(supplier) ||
+      ![isi_pak, pak_per_dus, harga_dus, harga_pak, harga_utama].every(positif)) {
     return res.status(400).json({ pesan: 'data tidak valid' });
   }
   if (!db.prepare('SELECT 1 FROM supplier WHERE nama = ?').get(supplier)) {
     return res.status(400).json({ pesan: 'supplier belum terdaftar' });
   }
   const kode = buatKode(supplier);
-  db.prepare('INSERT INTO barang VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-    .run(kode, nama.trim(), kategori.trim(), supplier.trim(), isi_per_besar,
-      harga_besar, harga_kecil, 0);
+  db.prepare(`INSERT INTO barang
+    (kode, nama, kategori, supplier, isi_dus, isi_pak, harga_dus, harga_pak, harga_utama, stok)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`)
+    .run(kode, nama.trim(), kategori.trim(), supplier, isi_pak * pak_per_dus, isi_pak,
+      harga_dus, harga_pak, harga_utama);
   res.status(201).json(cari(kode));
 });
 
@@ -106,10 +103,10 @@ app.post('/api/barang/:kode/jual', (req, res) => {
   const { kode } = req.params;
   const { jumlah, satuan } = req.body ?? {};
   const b = cari(kode);
-  if (!b || !['besar', 'kecil'].includes(satuan) || !Number.isInteger(jumlah) || jumlah <= 0) {
+  if (!b || !['dus', 'pak', 'utama'].includes(satuan) || !Number.isInteger(jumlah) || jumlah <= 0) {
     return res.status(400).json({ pesan: 'permintaan tidak valid' });
   }
-  const keluar = satuan === 'besar' ? jumlah * b.isi_per_besar : jumlah;
+  const keluar = jumlah * { dus: b.isi_dus, pak: b.isi_pak, utama: 1 }[satuan];
   const hasil = db.prepare('UPDATE barang SET stok = stok - ? WHERE kode = ? AND stok >= ?')
     .run(keluar, kode, keluar);
   if (hasil.changes === 0) return res.status(400).json({ pesan: 'stok kurang' });
@@ -122,7 +119,6 @@ app.delete('/api/barang/:kode', (req, res) => {
   res.json({ pesan: 'barang dihapus' });
 });
 
-//kas
 app.get('/api/kas', (req, res) => {
   const daftar = db.prepare('SELECT * FROM kas ORDER BY id DESC').all();
   const { saldo } = db
@@ -139,12 +135,6 @@ app.post('/api/kas', (req, res) => {
   db.prepare('INSERT INTO kas (jenis, nominal, keterangan) VALUES (?, ?, ?)')
     .run(jenis, nominal, keterangan.trim());
   res.status(201).json({ pesan: 'tercatat' });
-});
-
-app.delete('/api/kas/:id', (req, res) => {
-  const hasil = db.prepare('DELETE FROM kas WHERE id = ?').run(req.params.id);
-  if (hasil.changes === 0) return res.status(404).json({ pesan: 'barang tidak ditemukan' });
-  res.json({ pesan: 'barang dihapus' });
 });
 
 faktur(app, db);

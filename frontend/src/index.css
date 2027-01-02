@@ -101,3 +101,51 @@ th, td {
 }
 
 th { background: #e9eef2; }
+
+select {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font: inherit;
+  background: var(--card);
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.form-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.form-grid input,
+.form-grid select {
+  width: 100%;
+  font-weight: 400;
+}
+
+.form-grid button { grid-column: 1 / -1; }
+
+input:focus, select:focus {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.form-grid { grid-template-columns: repeat(6, 1fr); }
+.form-grid label { grid-column: span 2; min-width: 0; }
+
+.form-grid .nama { grid-column: 1 / -1; }
+.form-grid .kategori,
+.form-grid .supplier { grid-column: span 3; }
+.form-grid .harga_dus { grid-column: 1 / span 2; } /* mulai baris baru */
+
+@media (max-width: 520px) {
+  .form-grid label { grid-column: 1 / -1 !important; }
+}
+.form-grid input { flex: none; }

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-const barisKosong = { kode: '', satuan: 'besar', jumlah: '', harga_beli: '' };
+const barisKosong = { kode: '', satuan: 'dus', jumlah: '', harga_beli: '' };
 const rupiah = (n) => 'Rp ' + n.toLocaleString('id-ID');
 
 function Rincian({ id }) {
@@ -93,8 +93,9 @@ export default function Tagihan() {
               {barang.filter((b) => b.supplier === supplier).map((b) => <option key={b.kode} value={b.kode}>{b.kode} - {b.nama}</option>)}
             </select>
             <select value={it.satuan} onChange={(e) => ubahItem(i, 'satuan', e.target.value)}>
-              <option value="besar">Kemasan besar</option>
-              <option value="kecil">Kemasan kecil</option>
+              <option value="dus">Dus</option>
+              <option value="pak">Pak</option>
+              <option value="utama">Kemasan utama</option>
             </select>
             <input type="number" min="1" placeholder="Jumlah" value={it.jumlah}
               onChange={(e) => ubahItem(i, 'jumlah', e.target.value)} required />

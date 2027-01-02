@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 
 const label = {
   nama: 'Nama barang', kategori: 'Kategori', supplier: 'Supplier',
-  isi_per_besar: 'Isi per kemasan besar', harga_besar: 'Harga jual besar',
-  harga_kecil: 'Harga jual kecil',
+  pak_per_dus: 'Jumlah pak per dus', isi_pak: 'Isi per pak', 
+  harga_dus: 'Harga jual per dus', harga_pak: 'Harga jual per pak', harga_utama: 'Harga jual satuan',
 };
 const teks = ['nama', 'kategori', 'supplier'];
 const awal = Object.fromEntries(Object.keys(label).map((k) => [k, '']));
@@ -51,19 +51,24 @@ export default function Stok() {
   return (
     <>
       <h1>Stok Barang</h1>
-      <form onSubmit={tambah}>
-        {Object.keys(awal).map((k) => k === 'supplier' ? (
-          <select key={k} value={form.supplier} required
-            onChange={(e) => setForm({ ...form, supplier: e.target.value })}>
-            <option value="">Pilih supplier</option>
-            {supplier.map((s) => <option key={s.id} value={s.nama}>{s.nama}</option>)}
-          </select>
-        ) : (
-          <input key={k} placeholder={label[k]} value={form[k]} required
-            type={teks.includes(k) ? 'text' : 'number'} min="0"
-            onChange={(e) => setForm({ ...form, [k]: e.target.value })} />
+      <form className="form-grid" onSubmit={tambah}>
+        {Object.keys(awal).map((k) => (
+          <label key={k} className={k}>
+            {label[k]}
+            {k === 'supplier' ? (
+              <select value={form[k]} required
+                onChange={(e) => setForm({ ...form, [k]: e.target.value })}>
+                <option value="">Pilih supplier</option>
+                {supplier.map((s) => <option key={s.id} value={s.nama}>{s.nama}</option>)}
+              </select>
+            ) : (
+              <input value={form[k]} required min="1"
+                type={teks.includes(k) ? 'text' : 'number'}
+                onChange={(e) => setForm({ ...form, [k]: e.target.value })} />
+            )}
+          </label>
         ))}
-        <button>Tambah</button>
+        <button>Tambah barang</button>
       </form>
       {pesan && <p>{pesan}</p>}
 
@@ -74,12 +79,13 @@ export default function Stok() {
               <strong>{b.kode} - {b.nama}</strong>
               <div>{b.kategori} · {b.supplier}</div>
               <div>
-                Stok: {b.stok} kecil ({Math.floor(b.stok / b.isi_per_besar)} besar + {b.stok % b.isi_per_besar} kecil)
+                Stok: {Math.floor(b.stok / b.isi_dus)} dus + {Math.floor((b.stok % b.isi_dus) / b.isi_pak)} pak + {(b.stok % b.isi_dus) % b.isi_pak} satuan (total {b.stok})
               </div>
-              <div>Besar (isi {b.isi_per_besar}): {rupiah(b.harga_besar)} · Kecil: {rupiah(b.harga_kecil)}</div>
+              <div>Dus: {rupiah(b.harga_dus)} · Pak: {rupiah(b.harga_pak)} · Satuan: {rupiah(b.harga_utama)}</div>
             </div>
-            <button onClick={() => jual(b, 'besar')}>Jual besar</button>
-            <button onClick={() => jual(b, 'kecil')}>Jual kecil</button>
+            <button onClick={() => jual(b, 'dus')}>Jual dus</button>
+            <button onClick={() => jual(b, 'pak')}>Jual pak</button>
+            <button onClick={() => jual(b, 'utama')}>Jual satuan</button>
             <button style={{ background: 'var(--danger)', marginLeft: 'auto' }}
               onClick={() => window.confirm('Hapus barang ini?') && kirim(`/api/barang/${b.kode}`, 'DELETE')}>
               Hapus
