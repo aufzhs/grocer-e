@@ -10,7 +10,8 @@ export default function faktur(app, db) {
     CREATE TABLE IF NOT EXISTS faktur_item (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       faktur_id INTEGER NOT NULL,
-      barang_id INTEGER NOT NULL,
+      kode TEXT NOT NULL,
+      satuan TEXT NOT NULL CHECK (satuan IN ('besar', 'kecil')),
       nama_barang TEXT NOT NULL,
       jumlah INTEGER NOT NULL CHECK (jumlah > 0),
       harga_beli INTEGER NOT NULL CHECK (harga_beli > 0)
@@ -34,23 +35,22 @@ export default function faktur(app, db) {
   app.get('/api/faktur', (req, res) => {
     res.json(db.prepare('SELECT * FROM faktur ORDER BY lunas, jatuh_tempo').all());
   });
-    
+
   app.get('/api/faktur/:id/items', (req, res) => {
-    res.json(
-      db.prepare('SELECT * FROM faktur_item WHERE faktur_id = ?').all(Number(req.params.id))
-    );
+    res.json(db.prepare('SELECT * FROM faktur_item WHERE faktur_id = ?').all(Number(req.params.id)));
   });
 
   app.post('/api/faktur', (req, res) => {
     const { supplier, jatuh_tempo, items } = req.body ?? {};
-    const cariBarang = db.prepare('SELECT * FROM barang WHERE id = ?');
+    const cariBarang = db.prepare('SELECT * FROM barang WHERE kode = ?');
 
     const valid =
       typeof supplier === 'string' && supplier.trim() &&
       /^\d{4}-\d{2}-\d{2}$/.test(jatuh_tempo) &&
       Array.isArray(items) && items.length > 0 &&
-      items.every((i) => bulatPositif(i?.barang_id) && bulatPositif(i.jumlah) &&
-        bulatPositif(i.harga_beli) && cariBarang.get(i.barang_id));
+      items.every((i) => typeof i?.kode === 'string' && ['besar', 'kecil'].includes(i.satuan) &&
+        bulatPositif(i.jumlah) &&
+        bulatPositif(i.harga_beli) && cariBarang.get(i.kode)?.supplier === supplier);
     if (!valid) return res.status(400).json({ pesan: 'data faktur tidak valid' });
 
     const total = items.reduce((t, i) => t + i.jumlah * i.harga_beli, 0);
@@ -61,10 +61,12 @@ export default function faktur(app, db) {
         .run(supplier.trim(), jatuh_tempo, total);
 
       for (const i of items) {
-        db.prepare(`INSERT INTO faktur_item (faktur_id, barang_id, nama_barang, jumlah, harga_beli)
-                    VALUES (?, ?, ?, ?, ?)`)
-          .run(lastInsertRowid, i.barang_id, cariBarang.get(i.barang_id).nama, i.jumlah, i.harga_beli);
-        db.prepare('UPDATE barang SET stok = stok + ? WHERE id = ?').run(i.jumlah, i.barang_id);
+        db.prepare(`INSERT INTO faktur_item (faktur_id, kode, satuan, nama_barang, jumlah, harga_beli)
+                    VALUES (?, ?, ?, ?, ?, ?)`)
+          .run(lastInsertRowid, i.kode, i.satuan, cariBarang.get(i.kode).nama, i.jumlah, i.harga_beli);
+        db.prepare(`UPDATE barang SET stok = stok + ? * (CASE WHEN ? = 'besar' THEN isi_per_besar ELSE 1 END)
+                    WHERE kode = ?`)
+          .run(i.jumlah, i.satuan, i.kode);
       }
     });
 

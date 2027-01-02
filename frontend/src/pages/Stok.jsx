@@ -1,111 +1,92 @@
 import { useEffect, useState } from 'react';
 
-export default function App() {
+const label = {
+  nama: 'Nama barang', kategori: 'Kategori', supplier: 'Supplier',
+  isi_per_besar: 'Isi per kemasan besar', harga_besar: 'Harga jual besar',
+  harga_kecil: 'Harga jual kecil',
+};
+const teks = ['nama', 'kategori', 'supplier'];
+const awal = Object.fromEntries(Object.keys(label).map((k) => [k, '']));
+const rupiah = (n) => 'Rp ' + n.toLocaleString('id-ID');
+
+export default function Stok() {
   const [barang, setBarang] = useState([]);
-  const [nama, setNama] = useState('');
-  const [stok, setStok] = useState('');
+  const [supplier, setSupplier] = useState([]);
+  const [form, setForm] = useState(awal);
   const [pesan, setPesan] = useState('');
 
+  const muat = () => fetch('/api/barang').then((r) => r.json()).then(setBarang);
   useEffect(() => {
-    fetch('/api/barang')
-      .then((res) => res.json())
-      .then(setBarang);
+    muat();
+    fetch('/api/supplier').then((r) => r.json()).then(setSupplier);
   }, []);
 
-  async function tambah(e) {
-    e.preventDefault(); // cegah halaman reload
-
-    const res = await fetch('/api/barang', {
-      method: 'POST',
+  async function kirim(url, method, body) {
+    const res = await fetch(url, {
+      method,
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ nama, stok: Number(stok) }),
+      body: body && JSON.stringify(body),
     });
     const data = await res.json();
-
-    if (!res.ok) return setPesan(data.pesan);
-
-    setBarang([...barang, data]);
-    setNama('');
-    setStok('');
-    setPesan('');
+    setPesan(res.ok ? '' : data.pesan);
+    if (res.ok) muat();
+    return res.ok;
   }
 
-  async function jual(id) {
-  const res = await fetch(`/api/barang/${id}/jual`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ jumlah: 1 }),
-  });
-  const data = await res.json();
+  async function tambah(e) {
+    e.preventDefault();
+    const data = Object.fromEntries(
+      Object.entries(form).map(([k, v]) => [k, teks.includes(k) ? v : Number(v)])
+    );
+    const ok = await kirim('/api/barang', 'POST', data);
+    if (ok) setForm(awal);
+  }
 
-  if (!res.ok) return setPesan(data.pesan);
-
-  setBarang(barang.map((b) => (b.id === id ? data : b)));
-  setPesan('');
-}
-
-async function restok(id) {
-  const input = window.prompt('Tambah stok berapa?');
-  if (input === null) return;
-
-  const res = await fetch(`/api/barang/${id}/restok`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ jumlah: Number(input) }),
-  });
-  const data = await res.json();
-
-  if (!res.ok) return setPesan(data.pesan);
-
-  setBarang(barang.map((b) => (b.id === id ? data : b)));
-  setPesan('');
-}
-
-async function hapus(id) {
-  if (!window.confirm('Yakin hapus barang ini?')) return;
-
-  const res = await fetch(`/api/barang/${id}`, { method: 'DELETE' });
-  const data = await res.json();
-
-  if (!res.ok) return setPesan(data.pesan);
-
-  setBarang(barang.filter((b) => b.id !== id));
-  setPesan('');
-}
+  function jual(b, satuan) {
+    const input = window.prompt(`Jual ${b.nama} (kemasan ${satuan}), berapa?`);
+    if (input === null) return;
+    kirim(`/api/barang/${b.kode}/jual`, 'POST', { satuan, jumlah: Number(input) });
+  }
 
   return (
-    <div>
+    <>
       <h1>Stok Barang</h1>
-
       <form onSubmit={tambah}>
-        <input
-          placeholder="Nama barang"
-          value={nama}
-          onChange={(e) => setNama(e.target.value)}
-          required
-        />
-        <input
-          type="number"
-          min="0"
-          placeholder="Stok"
-          value={stok}
-          onChange={(e) => setStok(e.target.value)}
-          required
-        />
+        {Object.keys(awal).map((k) => k === 'supplier' ? (
+          <select key={k} value={form.supplier} required
+            onChange={(e) => setForm({ ...form, supplier: e.target.value })}>
+            <option value="">Pilih supplier</option>
+            {supplier.map((s) => <option key={s.id} value={s.nama}>{s.nama}</option>)}
+          </select>
+        ) : (
+          <input key={k} placeholder={label[k]} value={form[k]} required
+            type={teks.includes(k) ? 'text' : 'number'} min="0"
+            onChange={(e) => setForm({ ...form, [k]: e.target.value })} />
+        ))}
         <button>Tambah</button>
       </form>
       {pesan && <p>{pesan}</p>}
 
       <ul>
         {barang.map((b) => (
-          <li key={b.id}>
-            {b.nama}: {b.stok}{' '}
-            <button onClick={() => jual(b.id)} disabled={b.stok === 0}>Jual 1</button>
-            <button onClick={() => restok(b.id)}>+ Stok</button>
-            <button onClick={() => hapus(b.id)}>Hapus</button>
+          <li key={b.kode}>
+            <div style={{ width: '100%' }}>
+              <strong>{b.kode} - {b.nama}</strong>
+              <div>{b.kategori} · {b.supplier}</div>
+              <div>
+                Stok: {b.stok} kecil ({Math.floor(b.stok / b.isi_per_besar)} besar + {b.stok % b.isi_per_besar} kecil)
+              </div>
+              <div>Besar (isi {b.isi_per_besar}): {rupiah(b.harga_besar)} · Kecil: {rupiah(b.harga_kecil)}</div>
+            </div>
+            <button onClick={() => jual(b, 'besar')}>Jual besar</button>
+            <button onClick={() => jual(b, 'kecil')}>Jual kecil</button>
+            <button style={{ background: 'var(--danger)', marginLeft: 'auto' }}
+              onClick={() => window.confirm('Hapus barang ini?') && kirim(`/api/barang/${b.kode}`, 'DELETE')}>
+              Hapus
+            </button>
           </li>
         ))}
       </ul>
-    </div>
+    </>
   );
 }
